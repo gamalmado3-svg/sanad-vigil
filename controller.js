@@ -17,11 +17,11 @@ const DRAFT = ["mbt", "mbt", "mbt"];
 
 let R = null, M = null, side = 0, W = 0, H = 0;
 let pass = null, stepCost = null, home = [0, 0];
-let fields = null, objTiles = null, objList = null, homeField = null;
+let fields = null, objTiles = null, objList = null, homeField = null, enemyField = null, enemyHome = [0, 0];
 let objKeys = "";
 let stuckCnt = new Map(), backoff = new Map(), quiet = new Map(), dodgeUntil = new Map(), dodgeDir = new Map();
 let resupplyMode = new Map();
-let lastSeenHp = new Map();
+let lastHp = new Map(), lastHitTick = new Map();
 
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function angTo(ax, ay, bx, by) { return Math.round((Math.atan2(by - ay, bx - ax) / PI2) * FULL) & (FULL - 1); }
@@ -329,11 +329,14 @@ globalThis.controller = {
     const sp = M.spawns[side] || [0, 0];
     home = [Math.round((sp[0] + 0.5) * FP), Math.round((sp[1] + 0.5) * FP)];
     homeField = buildField(clamp(Math.floor(home[0] / FP), 0, W - 1), clamp(Math.floor(home[1] / FP), 0, H - 1));
+    const eps = M.spawns[1 - side] || [W - 1, H - 1];
+    enemyHome = [Math.round((eps[0] + 0.5) * FP), Math.round((eps[1] + 0.5) * FP)];
+    enemyField = buildField(clamp(Math.floor(enemyHome[0] / FP), 0, W - 1), clamp(Math.floor(enemyHome[1] / FP), 0, H - 1));
     fields = null; objKeys = "";
     ensureFields(h.objectives || []);
     stuckCnt = new Map(); backoff = new Map(); quiet = new Map(); dodgeUntil = new Map(); dodgeDir = new Map();
     resupplyMode = new Map();
-    lastSeenHp = new Map();
+    lastHp = new Map(); lastHitTick = new Map();
   },
 
   tick(o) {
@@ -343,6 +346,18 @@ globalThis.controller = {
     const tick = o.tick;
     const plans = assignStations(o, units);
     const primary = pickTeamTarget(contacts, units, tick);
+    // If an enemy drone is spotting us or we are taking damage from unseen guns (missile carriers outrange
+    // our 20-tile sensors), push toward the enemy side to bring the spotters/shooters into view.
+    let recentlyHit = false;
+    for (const u of units) {
+      if (!u.alive) continue;
+      const lh = lastHp.get(u.id);
+      if (lh !== undefined && u.hp < lh - 8) lastHitTick.set(u.id, tick);
+      lastHp.set(u.id, u.hp);
+      if (tick - (lastHitTick.get(u.id) ?? -999) < 160) recentlyHit = true;
+    }
+    const hasAir = contacts.some(c => R.units[c.kind] && R.units[c.kind].air);
+    const hunting = hasAir || recentlyHit;
     const orders = [];
 
     // pre-compute congestion maps per unit lazily (cheap: 3-4 units)
@@ -353,8 +368,13 @@ globalThis.controller = {
       const occ = unitTiles(units, u.id);
       const plan = plans.get(u.id);
       const objIdx = plan ? plan.objIdx : 0;
-      const field = fields[objIdx] || fields[0];
-      const station = plan ? plan.station : home;
+      let field = fields[objIdx] || fields[0];
+      let station = plan ? plan.station : home;
+      if (hunting && u.kind !== "apc" && !resupplyMode.get(u.id)) {
+        // push toward the enemy side (scatter a little so the squad does not stack on one tile)
+        field = enemyField || field;
+        station = [enemyHome[0] + (((u.id % 3) - 1) * FP * 1.6), enemyHome[1] + (((u.id % 2) - 0.5) * FP * 1.6)];
+      }
 
       // finite-ammo hulls go back to the spawn pad to resupply once dry
       const finite = spec.ammo > 0 && u.ammo !== -1;

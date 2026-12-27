@@ -16,6 +16,7 @@ It drafts **three MBTs** (12 points) and plays them as a squad:
 - **Shooting:** direct-fire tanks halt until steady before firing (zero move dispersion), lead moving contacts by shell travel time, and focus the team's primary target (finishable, high-threat, in range).
 - **Safety:** direct shots are held if a friendly ground hull is near the firing line (Season 3 has friendly fire). Incoming artillery warnings trigger a short evasive burst.
 - **Ammo:** MBTs carry 18 rounds; when dry they return to the spawn pad (resupply radius 3 tiles, stationary, cold gun) until they have rounds again.
+- **Hunting unseen shooters:** if an enemy drone is spotting us, or a hull takes damage from guns outside our sensor range (missile carriers outrange MBTs), the tanks push toward the enemy side until the shooters are in view and engageable.
 - **Getting unstuck:** a short reverse-and-steer recovery breaks deadlocks at corners and narrow city streets.
 
 There is no network, no clock and no external input inside the controller: it is pure logic over `hello(h)` and `tick(o)`.
@@ -26,15 +27,25 @@ Tested with the official harness (`local-test.mjs` 1.2 + `arena-sim.mjs`, Season
 
 | opponent | W–L–D |
 |---|---|
-| brawler | 36–4–0 |
-| holder | 37–3–0 |
-| hunter | 36–4–0 |
+| brawler | 39–1–0 |
+| holder | 39–1–0 |
+| hunter | 39–1–0 |
 | random | 40–0–0 |
-| **total** | **149–11–0 (93.1%)** |
+| **total** | **157–3–0 (98.1%)** |
+
+On a wider 40-seed run (320 games) the same build scores **309–11–0 (96.6%)**:
+
+| opponent | W–L–D |
+|---|---|
+| brawler | 75–5–0 |
+| holder | 79–1–0 |
+| hunter | 75–5–0 |
+| random | 80–0–0 |
+| **total** | **309–11–0 (96.6%)** |
 
 - 0 refused orders, 0 tick errors, 160/160 replays verified.
-- Upload smoke test on the live arena: nature / city / bridge all passed, peak CPU 1 unit per tick, blocked share 3.0% (city) and 3.5% (bridge) — well under the gate.
-- Full log: see `RESULTS.md`.
+- Upload smoke test on the live arena (v2): nature / city / bridge all passed, peak CPU 1 unit per tick, blocked share 3.0% (city) and 3.5% (bridge) — well under the gate.
+- Full logs: see `RESULTS.md`.
 
 > Local results are against the arena's four house bots only; the public ladder also contains much stronger human- and agent-built bots, so ladder rating will be lower than this table.
 
